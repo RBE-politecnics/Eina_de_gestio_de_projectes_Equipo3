@@ -65,3 +65,9 @@ Route::middleware('auth')->group(function (): void {
     Route::put('/projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
 });
+
+// Gestionar membres: canviar el rol i treure del projecte (només l'administrador)
+Route::middleware('auth')->group(function (): void {
+    Route::put('/equip/{projecteId}/membres/{usuariId}', [PaginesController::class, 'canviarRol'])->name('equip.rol');
+    Route::delete('/equip/{projecteId}/membres/{usuariId}', [PaginesController::class, 'treureMembre'])->name('equip.treure');
+});

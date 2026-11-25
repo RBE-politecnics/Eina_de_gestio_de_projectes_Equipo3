@@ -26,6 +26,10 @@
                     <div class="alert alert-success">{{ session('status') }}</div>
                 @endif
 
+                @if (session('error'))
+                    <div class="alert alert-danger">{{ session('error') }}</div>
+                @endif
+
                 @error('email')
                     <div class="alert alert-danger">{{ $message }}</div>
                 @enderror
@@ -52,6 +56,9 @@
                                         <th>Col·laborador</th>
                                         <th>Correu electrònic</th>
                                         <th>Rol</th>
+                                        @if ($esAdmin)
+                                            <th>Accions</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -65,6 +72,28 @@
                                             <td>
                                                 <span @class(['kt-rol', 'admin' => $membre->rol == 'Administrador'])>{{ $membre->rol }}</span>
                                             </td>
+                                            @if ($esAdmin)
+                                                <td>
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        <form method="POST" action="{{ route('equip.rol', [$projecte->id, $membre->id]) }}">
+                                                            @csrf
+                                                            @method('PUT')
+                                                            <select name="rol" class="form-select form-select-sm" aria-label="Rol de {{ $membre->email }}"
+                                                                    onchange="this.form.submit()">
+                                                                <option value="Administrador" @selected($membre->rol == 'Administrador')>Administrador</option>
+                                                                <option value="Col·laborador" @selected($membre->rol != 'Administrador')>Col·laborador</option>
+                                                            </select>
+                                                        </form>
+
+                                                        <form method="POST" action="{{ route('equip.treure', [$projecte->id, $membre->id]) }}"
+                                                              onsubmit="return confirm('Segur que vols treure aquest membre del projecte?')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm">Treure</button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
