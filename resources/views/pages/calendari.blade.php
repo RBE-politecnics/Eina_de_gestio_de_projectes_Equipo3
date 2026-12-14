@@ -4,12 +4,17 @@
     <link rel="stylesheet" href="{{ asset('css/vistes.css') }}">
 
     @php
-        // Tasques dels projectes de l'usuari que tenen data de lliurament
-        $idsProjectes = \App\Models\Projecte_Usuari::where('users_id', auth()->id())->pluck('projecte_id');
+        // Tasques amb data de lliurament (les envia el controlador)
         $tasques = [];
 
-        foreach (\App\Models\Tasques::with('tipus')->whereIn('projecte_id', $idsProjectes)->whereNotNull('data_finalitzacio')->get() as $tasca) {
-            $tasques[] = ['titol' => $tasca->nom, 'color' => $tasca->tipus?->color ?? '#6b7280', 'data' => $tasca->data_finalitzacio->format('Y-m-d')];
+        foreach ($tasquesBD as $tasca) {
+            $color = '#6b7280';
+
+            if ($tasca->tipus) {
+                $color = $tasca->tipus->color;
+            }
+
+            $tasques[] = ['titol' => $tasca->nom, 'color' => $color, 'data' => $tasca->data_finalitzacio->format('Y-m-d')];
         }
 
         $mesos = ['', 'Gener', 'Febrer', 'Març', 'Abril', 'Maig', 'Juny', 'Juliol', 'Agost', 'Setembre', 'Octubre', 'Novembre', 'Desembre'];

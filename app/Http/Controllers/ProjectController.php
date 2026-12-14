@@ -2,17 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ComprovaPermisos;
+use App\Models\Projecte_Usuari;
 use App\Models\Projects;
 use App\Models\Rols;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class ProjectController
 {
-    use ComprovaPermisos;
-
     public function store(Request $request): RedirectResponse
     {
         $project = $request->validate([
@@ -23,10 +20,10 @@ class ProjectController
         $nouProjecte = Projects::create($project);
 
         // Qui crea el projecte n'és l'administrador
-        DB::table('projecte__usuaris')->insert([
+        Projecte_Usuari::create([
             'projecte_id' => $nouProjecte->id,
             'users_id' => $request->user()->id,
-            'rols_id' => Rols::where('nom', 'Administrador')->value('id') ?? DB::table('rols')->insertGetId(['nom' => 'Administrador']),
+            'rols_id' => Rols::where('nom', 'Administrador')->value('id'),
         ]);
 
         return redirect()->route('dashboard')->with('status', 'Projecte creat correctament.');
@@ -34,7 +31,7 @@ class ProjectController
 
     public function update(Request $request, Projects $project): RedirectResponse
     {
-        if (! $this->esAdmin($project->id)) {
+        if (! $request->user()->esAdmin($project->id)) {
             abort(403);
         }
 
@@ -48,9 +45,9 @@ class ProjectController
         return redirect()->route('tauler', $project->id)->with('status', 'Projecte actualitzat.');
     }
 
-    public function destroy(Projects $project): RedirectResponse
+    public function destroy(Request $request, Projects $project): RedirectResponse
     {
-        if (! $this->esAdmin($project->id)) {
+        if (! $request->user()->esAdmin($project->id)) {
             abort(403);
         }
 

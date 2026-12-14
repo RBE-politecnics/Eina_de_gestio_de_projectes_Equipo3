@@ -8,7 +8,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class AuthApiController
 {
@@ -20,9 +19,7 @@ class AuthApiController
         ]);
 
         if (! Auth::attempt($credencials, $request->boolean('remember'))) {
-            throw ValidationException::withMessages([
-                'email' => 'Les credencials no són vàlides.',
-            ]);
+            abort(422, 'Les credencials no són vàlides.');
         }
 
         $request->session()->regenerate();
@@ -55,10 +52,5 @@ class AuthApiController
         $request->session()->regenerateToken();
 
         return response()->noContent();
-    }
-
-    public function usuari(Request $request): JsonResponse
-    {
-        return response()->json(['id' => $request->user()->id, 'email' => $request->user()->email]);
     }
 }

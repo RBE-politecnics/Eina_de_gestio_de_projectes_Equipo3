@@ -12,11 +12,42 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PaginesController
 {
+    public function dashboard(): View
+    {
+        $idsProjectes = Projecte_Usuari::where('users_id', Auth::id())->pluck('projecte_id');
+
+        return view('pages.main-dashboard', [
+            'projects' => Projects::whereIn('id', $idsProjectes)->latest()->get(),
+            'tasks' => Tasques::whereIn('projecte_id', $idsProjectes)->get(),
+        ]);
+    }
+
+    public function calendari(): View
+    {
+        $idsProjectes = Projecte_Usuari::where('users_id', Auth::id())->pluck('projecte_id');
+
+        $tasquesBD = Tasques::with('tipus')
+            ->whereIn('projecte_id', $idsProjectes)
+            ->whereNotNull('data_finalitzacio')
+            ->get();
+
+        return view('pages.calendari', ['tasquesBD' => $tasquesBD]);
+    }
+
+    public function analitiques(): View
+    {
+        $idsProjectes = Projecte_Usuari::where('users_id', Auth::id())->pluck('projecte_id');
+
+        return view('pages.analitiques', [
+            'tasquesBD' => Tasques::with(['estat', 'usuari', 'tipus'])->whereIn('projecte_id', $idsProjectes)->get(),
+            'estatsBD' => Estats::orderBy('id')->get(),
+        ]);
+    }
+
     public function projectes(Request $request): View
     {
         $idsProjectes = Projecte_Usuari::where('users_id', Auth::id())->pluck('projecte_id');
@@ -39,23 +70,20 @@ class PaginesController
         $projectes = Projects::whereIn('id', $idsProjectes)->orderBy('nom')->get();
 
         // Si no ens diuen quin projecte, agafem el primer de l'usuari
-        $projecte = $projectes->firstWhere('id', $projecteId) ?? $projectes->first();
+        $projecte = $projectes->firstWhere('id', $projecteId);
+
+        if (! $projecte) {
+            $projecte = $projectes->first();
+        }
 
         $esAdmin = false;
-        $membres = collect();
+        $membres = [];
 
         if ($projecte) {
-            $esAdmin = Projecte_Usuari::where('projecte_id', $projecte->id)
-                ->where('users_id', Auth::id())
-                ->where('rols_id', Rols::where('nom', 'Administrador')->value('id'))
-                ->exists();
+            $esAdmin = Auth::user()->esAdmin($projecte->id);
 
             // Els membres serveixen per triar el responsable d'una tasca
-            $membres = DB::table('projecte__usuaris')
-                ->join('users', 'users.id', '=', 'projecte__usuaris.users_id')
-                ->where('projecte__usuaris.projecte_id', $projecte->id)
-                ->select('users.id', 'users.email')
-                ->get();
+            $membres = Projecte_Usuari::with('usuari')->where('projecte_id', $projecte->id)->get();
         }
 
         // Les tasques no es carreguen aquí: les demana el JavaScript a l'API
@@ -74,20 +102,18 @@ class PaginesController
         $idsProjectes = Projecte_Usuari::where('users_id', Auth::id())->pluck('projecte_id');
         $projectes = Projects::whereIn('id', $idsProjectes)->orderBy('nom')->get();
 
-        $projecte = $projectes->firstWhere('id', $request->input('projecte')) ?? $projectes->first();
+        $projecte = $projectes->firstWhere('id', $request->input('projecte'));
 
-        $membres = collect();
+        if (! $projecte) {
+            $projecte = $projectes->first();
+        }
+
+        $membres = [];
         $esAdmin = false;
 
         if ($projecte) {
-            $membres = DB::table('projecte__usuaris')
-                ->join('users', 'users.id', '=', 'projecte__usuaris.users_id')
-                ->join('rols', 'rols.id', '=', 'projecte__usuaris.rols_id')
-                ->where('projecte__usuaris.projecte_id', $projecte->id)
-                ->select('users.id', 'users.email', 'rols.nom as rol')
-                ->get();
-
-            $esAdmin = $membres->where('id', Auth::id())->where('rol', 'Administrador')->count() > 0;
+            $membres = Projecte_Usuari::with(['usuari', 'rol'])->where('projecte_id', $projecte->id)->get();
+            $esAdmin = Auth::user()->esAdmin($projecte->id);
         }
 
         return view('pages.equip', [
@@ -108,26 +134,17 @@ class PaginesController
             'email.exists' => 'No hi ha cap usuari amb aquest correu.',
         ]);
 
-        $esAdmin = Projecte_Usuari::where('projecte_id', $dades['projecte_id'])
-            ->where('users_id', Auth::id())
-            ->where('rols_id', Rols::where('nom', 'Administrador')->value('id'))
-            ->exists();
-
-        if (! $esAdmin) {
+        if (! Auth::user()->esAdmin($dades['projecte_id'])) {
             abort(403);
         }
 
         $usuari = User::where('email', $dades['email'])->first();
 
-        $jaEsMembre = Projecte_Usuari::where('projecte_id', $dades['projecte_id'])
-            ->where('users_id', $usuari->id)
-            ->exists();
-
-        if (! $jaEsMembre) {
-            DB::table('projecte__usuaris')->insert([
+        if (! $usuari->esMembre($dades['projecte_id'])) {
+            Projecte_Usuari::create([
                 'projecte_id' => $dades['projecte_id'],
                 'users_id' => $usuari->id,
-                'rols_id' => Rols::where('nom', 'Col·laborador')->value('id') ?? DB::table('rols')->insertGetId(['nom' => 'Col·laborador']),
+                'rols_id' => Rols::where('nom', 'Col·laborador')->value('id'),
             ]);
         }
 
@@ -137,14 +154,15 @@ class PaginesController
 
     public function canviarRol(Request $request, int $projecteId, int $usuariId): RedirectResponse
     {
-        $this->nomesAdministrador($projecteId);
+        if (! Auth::user()->esAdmin($projecteId)) {
+            abort(403);
+        }
 
         $dades = $request->validate([
             'rol' => ['required', 'in:Administrador,Col·laborador'],
         ]);
 
-        $membre = DB::table('projecte__usuaris')
-            ->where('projecte_id', $projecteId)
+        $membre = Projecte_Usuari::where('projecte_id', $projecteId)
             ->where('users_id', $usuariId)
             ->first();
 
@@ -158,10 +176,7 @@ class PaginesController
                 ->with('error', 'El projecte ha de tenir almenys un administrador.');
         }
 
-        DB::table('projecte__usuaris')
-            ->where('projecte_id', $projecteId)
-            ->where('users_id', $usuariId)
-            ->update(['rols_id' => Rols::where('nom', $dades['rol'])->value('id') ?? DB::table('rols')->insertGetId(['nom' => $dades['rol']])]);
+        $membre->update(['rols_id' => Rols::where('nom', $dades['rol'])->value('id')]);
 
         return redirect()->route('equip', ['projecte' => $projecteId])
             ->with('status', 'Rol actualitzat.');
@@ -169,7 +184,9 @@ class PaginesController
 
     public function treureMembre(int $projecteId, int $usuariId): RedirectResponse
     {
-        $this->nomesAdministrador($projecteId);
+        if (! Auth::user()->esAdmin($projecteId)) {
+            abort(403);
+        }
 
         if ($this->esUnicAdministrador($projecteId, $usuariId)) {
             return redirect()->route('equip', ['projecte' => $projecteId])
@@ -181,8 +198,7 @@ class PaginesController
             ->where('users_id', $usuariId)
             ->update(['users_id' => Auth::id()]);
 
-        DB::table('projecte__usuaris')
-            ->where('projecte_id', $projecteId)
+        Projecte_Usuari::where('projecte_id', $projecteId)
             ->where('users_id', $usuariId)
             ->delete();
 
@@ -190,30 +206,16 @@ class PaginesController
             ->with('status', 'Membre eliminat del projecte.');
     }
 
-    private function nomesAdministrador(int $projecteId): void
-    {
-        $esAdmin = DB::table('projecte__usuaris')
-            ->join('rols', 'rols.id', '=', 'projecte__usuaris.rols_id')
-            ->where('projecte__usuaris.projecte_id', $projecteId)
-            ->where('projecte__usuaris.users_id', Auth::id())
-            ->where('rols.nom', 'Administrador')
-            ->exists();
-
-        if (! $esAdmin) {
-            abort(403);
-        }
-    }
-
     /**
      * Cert si aquest usuari és l'administrador i no n'hi ha cap més.
      */
     private function esUnicAdministrador(int $projecteId, int $usuariId): bool
     {
-        $administradors = DB::table('projecte__usuaris')
-            ->join('rols', 'rols.id', '=', 'projecte__usuaris.rols_id')
-            ->where('projecte__usuaris.projecte_id', $projecteId)
-            ->where('rols.nom', 'Administrador')
-            ->pluck('projecte__usuaris.users_id');
+        $rolAdmin = Rols::where('nom', 'Administrador')->value('id');
+
+        $administradors = Projecte_Usuari::where('projecte_id', $projecteId)
+            ->where('rols_id', $rolAdmin)
+            ->pluck('users_id');
 
         return $administradors->count() == 1 && $administradors->first() == $usuariId;
     }

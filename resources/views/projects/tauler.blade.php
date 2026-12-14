@@ -18,7 +18,7 @@
                     <div class="kt-capcalera">
                         <div>
                             <h1>{{ $projecte->nom }}</h1>
-                            <p class="text-secondary small mb-0"><span id="totalTasques">0</span> tasques · {{ $membres->count() }} membres</p>
+                            <p class="text-secondary small mb-0"><span id="totalTasques">0</span> tasques · {{ count($membres) }} membres</p>
                         </div>
 
                         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -126,7 +126,7 @@
                                     <label for="editResponsable" class="form-label">Responsable</label>
                                     <select id="editResponsable" class="form-select mb-3">
                                         @foreach ($membres as $membre)
-                                            <option value="{{ $membre->id }}">{{ $membre->email }}</option>
+                                            <option value="{{ $membre->users_id }}">{{ $membre->usuari->email }}</option>
                                         @endforeach
                                     </select>
                                 @endif
@@ -179,7 +179,7 @@
                                 <label for="novaResponsable" class="form-label">Responsable</label>
                                 <select id="novaResponsable" class="form-select mb-3">
                                     @foreach ($membres as $membre)
-                                        <option value="{{ $membre->id }}" @selected($membre->id == auth()->id())>{{ $membre->email }}</option>
+                                        <option value="{{ $membre->users_id }}" @selected($membre->users_id == auth()->id())>{{ $membre->usuari->email }}</option>
                                     @endforeach
                                 </select>
                             @endif

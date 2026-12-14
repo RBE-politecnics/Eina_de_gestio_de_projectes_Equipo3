@@ -1,12 +1,16 @@
 <?php
 
 use App\Models\Projects;
+use App\Models\Rols;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
 it('creates a project from the dashboard modal', function () {
+    // El rol existeix sempre a la base de dades real (el crea el RolSeeder)
+    Rols::create(['nom' => 'Administrador']);
+
     $user = User::query()->create([
         'email' => 'project-owner@example.com',
         'password' => 'password',

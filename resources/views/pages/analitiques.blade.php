@@ -4,11 +4,8 @@
     <link rel="stylesheet" href="{{ asset('css/vistes.css') }}">
 
     @php
-        // Tasques dels projectes de l'usuari
-        $idsProjectes = \App\Models\Projecte_Usuari::where('users_id', auth()->id())->pluck('projecte_id');
-        $tasquesBD = \App\Models\Tasques::with(['estat', 'usuari', 'tipus'])->whereIn('projecte_id', $idsProjectes)->get();
-        $estatsBD = \App\Models\Estats::orderBy('id')->get();
-        $primerEstat = $estatsBD->first()?->id;
+        // Les tasques i els estats els envia el controlador
+        $primerEstat = $estatsBD->first()->id;
 
         // Comptadors: comencen a 0 i sumem 1 per cada tasca
         $total = $tasquesBD->count();
@@ -23,20 +20,34 @@
         }
 
         foreach ($tasquesBD as $tasca) {
-            if ($tasca->estat?->bloqueja) {
+            if ($tasca->estat->bloqueja) {
                 $fetes++;
             } elseif ($tasca->estats_id != $primerEstat) {
                 $enProgres++;
             }
 
-            $nomEstat = $tasca->estat?->nom;
-            $perEstat[$nomEstat] = ($perEstat[$nomEstat] ?? 0) + 1;
+            // Cada estat ja té el seu comptador a 0 (el creem abans del bucle)
+            $perEstat[$tasca->estat->nom]++;
 
-            $nomTipus = $tasca->tipus?->nom ?? 'Sense tipus';
-            $perTipus[$nomTipus] = ($perTipus[$nomTipus] ?? 0) + 1;
+            $nomTipus = 'Sense tipus';
 
-            $persona = $tasca->usuari?->email ?? 'Sense assignar';
-            $perPersona[$persona] = ($perPersona[$persona] ?? 0) + 1;
+            if ($tasca->tipus) {
+                $nomTipus = $tasca->tipus->nom;
+            }
+
+            if (! isset($perTipus[$nomTipus])) {
+                $perTipus[$nomTipus] = 0;
+            }
+
+            $perTipus[$nomTipus]++;
+
+            $persona = $tasca->usuari->email;
+
+            if (! isset($perPersona[$persona])) {
+                $perPersona[$persona] = 0;
+            }
+
+            $perPersona[$persona]++;
         }
 
         // Evitem dividir per zero si encara no hi ha tasques

@@ -28,10 +28,15 @@ formulari.addEventListener('submit', function (event) {
             return;
         }
 
-        // Si hi ha errors de validació, ensenyem el primer
+        // Si hi ha errors de validació, ensenyem el primer; si no, el missatge general
         resposta.json().then(function (resultat) {
-            const primer = Object.keys(resultat.errors)[0];
-            error.textContent = resultat.errors[primer][0];
+            if (resultat.errors) {
+                const primer = Object.keys(resultat.errors)[0];
+                error.textContent = resultat.errors[primer][0];
+            } else {
+                error.textContent = resultat.message;
+            }
+
             error.classList.remove('d-none');
         });
     });

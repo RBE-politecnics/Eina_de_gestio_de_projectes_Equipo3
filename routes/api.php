@@ -12,7 +12,6 @@ Route::post('/register', [AuthApiController::class, 'register'])->name('register
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthApiController::class, 'logout'])->name('logout');
-    Route::get('/usuari', [AuthApiController::class, 'usuari'])->name('usuari');
 
     Route::get('/projectes', [TascaController::class, 'projectes'])->name('projectes');
     Route::get('/projectes/{projecteId}/tasques', [TascaController::class, 'index'])->name('tasques.index');
