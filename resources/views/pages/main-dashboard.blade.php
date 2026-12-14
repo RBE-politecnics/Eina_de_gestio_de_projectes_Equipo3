@@ -8,11 +8,6 @@
 
         $nomUsuari = ucfirst(explode('@', auth()->user()->email)[0]);
 
-        // Només els projectes en què participa l'usuari
-        $idsProjectes = \App\Models\Projecte_Usuari::where('users_id', auth()->id())->pluck('projecte_id');
-        $projects = \App\Models\Projects::whereIn('id', $idsProjectes)->latest()->get();
-        $tasks = \App\Models\Tasques::whereIn('projecte_id', $idsProjectes)->get();
-
         $summaryTotalTasks = $tasks->count();
         $summaryCompletedTasks = $tasks->where('progres', 100)->count();
         $summaryProgress = $summaryTotalTasks > 0 ? round($tasks->avg('progres')) : 0;

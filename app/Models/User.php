@@ -38,4 +38,33 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    // L'usuari participa en aquest projecte?
+    public function esMembre(int $projecteId): bool
+    {
+        return Projecte_Usuari::where('projecte_id', $projecteId)
+            ->where('users_id', $this->id)
+            ->exists();
+    }
+
+    // L'usuari és l'administrador d'aquest projecte?
+    public function esAdmin(int $projecteId): bool
+    {
+        $rolAdmin = Rols::where('nom', 'Administrador')->value('id');
+
+        return Projecte_Usuari::where('projecte_id', $projecteId)
+            ->where('users_id', $this->id)
+            ->where('rols_id', $rolAdmin)
+            ->exists();
+    }
+
+    // L'usuari és administrador d'almenys un projecte?
+    public function esAdminDeAlgun(): bool
+    {
+        $rolAdmin = Rols::where('nom', 'Administrador')->value('id');
+
+        return Projecte_Usuari::where('users_id', $this->id)
+            ->where('rols_id', $rolAdmin)
+            ->exists();
+    }
 }

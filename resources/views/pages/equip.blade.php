@@ -26,6 +26,10 @@
                     <div class="alert alert-success">{{ session('status') }}</div>
                 @endif
 
+                @if (session('error'))
+                    <div class="alert alert-danger">{{ session('error') }}</div>
+                @endif
+
                 @error('email')
                     <div class="alert alert-danger">{{ $message }}</div>
                 @enderror
@@ -52,25 +56,50 @@
                                         <th>Col·laborador</th>
                                         <th>Correu electrònic</th>
                                         <th>Rol</th>
+                                        @if ($esAdmin)
+                                            <th>Accions</th>
+                                        @endif
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($membres as $membre)
                                         <tr>
                                             <td>
-                                                <span class="kt-avatar me-2">{{ substr($membre->email, 0, 2) }}</span>
-                                                <span class="fw-bold">{{ ucfirst(explode('@', $membre->email)[0]) }}</span>
+                                                <span class="kt-avatar me-2">{{ substr($membre->usuari->email, 0, 2) }}</span>
+                                                <span class="fw-bold">{{ ucfirst(explode('@', $membre->usuari->email)[0]) }}</span>
                                             </td>
-                                            <td class="text-secondary">{{ $membre->email }}</td>
+                                            <td class="text-secondary">{{ $membre->usuari->email }}</td>
                                             <td>
-                                                <span @class(['kt-rol', 'admin' => $membre->rol == 'Administrador'])>{{ $membre->rol }}</span>
+                                                <span @class(['kt-rol', 'admin' => $membre->rol->nom == 'Administrador'])>{{ $membre->rol->nom }}</span>
                                             </td>
+                                            @if ($esAdmin)
+                                                <td>
+                                                    <div class="d-flex flex-wrap gap-2">
+                                                        <form method="POST" action="{{ route('equip.rol', [$projecte->id, $membre->users_id]) }}">
+                                                            @csrf
+                                                            @method('PUT')
+                                                            <select name="rol" class="form-select form-select-sm" aria-label="Rol de {{ $membre->usuari->email }}"
+                                                                    onchange="this.form.submit()">
+                                                                <option value="Administrador" @selected($membre->rol->nom == 'Administrador')>Administrador</option>
+                                                                <option value="Col·laborador" @selected($membre->rol->nom != 'Administrador')>Col·laborador</option>
+                                                            </select>
+                                                        </form>
+
+                                                        <form method="POST" action="{{ route('equip.treure', [$projecte->id, $membre->users_id]) }}"
+                                                              onsubmit="return confirm('Segur que vols treure aquest membre del projecte?')">
+                                                            @csrf
+                                                            @method('DELETE')
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm">Treure</button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            @endif
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-                        <p class="text-secondary small mt-3 mb-0">{{ $membres->count() }} col·laboradors</p>
+                        <p class="text-secondary small mt-3 mb-0">{{ count($membres) }} col·laboradors</p>
                     </div>
                 @endif
             </main>
