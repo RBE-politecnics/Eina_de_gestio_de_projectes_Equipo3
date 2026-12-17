@@ -1,58 +1,107 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Kantum
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Eina de gestió de projectes tipus Kanban feta amb Laravel. Permet crear projectes, afegir-hi membres amb rol (Administrador o Col·laborador) i gestionar tasques en un tauler amb tres estats: **Per fer**, **En progrés** i **Feta**.
 
-## About Laravel
+Projecte intermodular 1 (DAW2, Politècnics Barcelona) · Equip 3.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Funcionalitats
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Registre i inici de sessió.
+- Dashboard amb els projectes de l'usuari i creació de projectes nous.
+- Equip: afegir membres per correu, canviar-los el rol i treure'ls del projecte.
+- Tauler Kanban amb drag & drop; una tasca en estat «Feta» queda bloquejada.
+- Tipus de tasca, responsable, data de finalització i progrés.
+- Calendari i analítiques del projecte.
+- API (`/api`) que fa servir el JavaScript amb `fetch`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tecnologies
 
-## Learning Laravel
+Laravel 13 · PHP 8.5 · Blade · Bootstrap 5 · JavaScript (`fetch`) · SQL Server (SQLite per als tests) · Pest · Vite.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Instal·lació
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Cal tenir PHP, Composer i Node instal·lats.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/RBE-politecnics/Eina_de_gestio_de_projectes_Equipo3.git
+cd Eina_de_gestio_de_projectes_Equipo3
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Configureu la base de dades a `.env` (vegeu l'apartat següent) i després:
 
-## Contributing
+```bash
+php artisan migrate --seed
+npm run build
+php artisan serve
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+L'aplicació queda a `http://127.0.0.1:8000`.
 
-## Code of Conduct
+> **Important:** cal executar els seeders (`--seed`). Els rols (`Administrador`, `Col·laborador`) i els estats del tauler es creen allà; sense ells no es poden crear projectes.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Base de dades
 
-## Security Vulnerabilities
+L'aplicació funciona amb **SQL Server**. A `.env`:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```
+DB_CONNECTION=sqlsrv
+DB_HOST=<servidor>
+DB_PORT=1433
+DB_DATABASE=<nom de la base de dades>
+DB_USERNAME=<usuari>
+DB_PASSWORD=<contrasenya>
+```
 
-## License
+Alternativa sense SQL Server (per provar en local): `DB_CONNECTION=sqlite` amb el fitxer `database/database.sqlite`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Script SQL
+
+El fitxer [`database/kantum.sql`](database/kantum.sql) crea totes les taules i hi insereix les dades de prova amb `INSERT`. Es pot executar directament sobre una base de dades buida de SQL Server (per exemple amb Management Studio) en lloc d'usar `php artisan migrate --seed`.
+
+### Model relacional
+
+| Taula | Camps principals |
+|---|---|
+| `users` | id, email, password |
+| `projects` | id, nom, color, descripcion |
+| `rols` | id, nom |
+| `estats` | id, nom, bloqueja |
+| `tipus_tasca` | id, nom, color |
+| `projecte__usuaris` | id, projecte_id → projects, users_id → users, rols_id → rols |
+| `tasques` | id, projecte_id → projects, users_id → users, estats_id → estats, tipus_id → tipus_tasca, nom, data_finalitzacio, comentaris, progres, color |
+
+Un usuari pot estar a molts projectes (taula `projecte__usuaris`, amb un rol per projecte). Un projecte té moltes tasques; cada tasca té un estat, un tipus i un responsable.
+
+## Usuaris de prova
+
+| Correu | Contrasenya | Rol |
+|---|---|---|
+| `superadmin@gmail.com` | `SuperAdmin` | Administrador dels projectes `melapela` i `nomelapela` |
+| `Usuari de prova 1` | `password` | Sense projectes (només dades de prova) |
+| `Usuari de prova 2` | `password` | Sense projectes (només dades de prova) |
+
+Per provar com a col·laborador, registreu un compte nou i afegiu-lo a un projecte des de la pàgina **Equip**.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+Els tests fan servir SQLite en memòria, així que no toquen la base de dades real.
+
+## Estructura
+
+| Carpeta | Contingut |
+|---|---|
+| `app/Models` | Models Eloquent (`User`, `Projects`, `Tasques`, `Rols`, `Estats`…). Els permisos (`esMembre`, `esAdmin`) són a `User`. |
+| `app/Http/Controllers` | Controladors de les pàgines i `Api/` per a l'API. |
+| `resources/views` | Vistes Blade. |
+| `public/js` | JavaScript del navegador (`fetch`, drag & drop). |
+| `routes/web.php`, `routes/api.php` | Rutes de les pàgines i de l'API. |
+| `database` | Migracions, seeders i `kantum.sql`. |
+| `tests/Feature` | Tests amb Pest. |
